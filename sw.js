@@ -1,12 +1,14 @@
 // Teleprompter – service worker (funciona sin internet)
-const CACHE = "teleprompter-v5";
+const CACHE = "teleprompter-v6";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
-  "./icon-maskable-512.png"
+  "./icon-maskable-512.png",
+  "./icon-180.png",
+  "./keepalive.mp4"
 ];
 
 self.addEventListener("install", e => {
@@ -24,7 +26,7 @@ self.addEventListener("activate", e => {
 
 // Red primero (para recibir actualizaciones); si no hay señal, usa la copia guardada
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
+  if (e.request.method !== "GET" || e.request.headers.has("range")) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {

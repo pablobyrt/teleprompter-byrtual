@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Teleprompter byrtual" />
   <meta name="theme-color" content="#0a0a0a" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
   <title>Teleprompter byrtual</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -202,6 +202,14 @@
     #toast.show { opacity: 1; }
 
     #installBtn { display: none; }
+    #iosHint {
+      display: none;
+      background: #1f1a0d; border: 1px solid #5c4300; color: #f0d9a0;
+      border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5;
+    }
+    #iosHint b { color: var(--accent); }
+    #iosHint button { float: right; margin: -4px -4px 0 8px; padding: 4px 9px; font-size: 13px; background: transparent; color: #f0d9a0; }
+    #keepalive { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -217,6 +225,11 @@
       <button class="small" id="btnClear">Borrar</button>
     </div>
   </header>
+
+  <div id="iosHint">
+    <button id="iosHintClose" aria-label="Cerrar">✕</button>
+    <b>Instálala en tu iPhone:</b> abre este link en <b>Safari</b>, toca el botón <b>Compartir</b> (el cuadrado con la flecha ↑) y elige <b>"Agregar a pantalla de inicio"</b>.
+  </div>
 
   <textarea id="script" placeholder="Pega aquí el guion del vocero…" spellcheck="false"></textarea>
 
@@ -244,6 +257,7 @@
 </section>
 
 <!-- ═════════ Lectura ═════════ -->
+<video id="keepalive" src="keepalive.mp4" muted playsinline loop preload="auto"></video>
 <section id="prompter">
   <div id="progress"></div>
   <div id="flip">
@@ -397,8 +411,8 @@
     txt.textContent = text;
     $("setup").style.display = "none";
     prompter.classList.add("show");
+    keepAwake();
     await goFullscreen();
-    await keepAwake();
     applyLayout();
     y = guideY() - st.font * 0.675;     // primera línea centrada en la guía
     render();
@@ -426,10 +440,16 @@
     const el = document.documentElement;
     try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }); } catch (e) {}
   }
+  // Pantalla encendida: Wake Lock + respaldo con video mudo en loop (iPhone y equipos antiguos)
+  const keepVid = $("keepalive");
   async function keepAwake() {
+    try { keepVid.play().catch(() => {}); } catch (e) {}
     try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
   }
-  function releaseAwake() { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+  function releaseAwake() {
+    try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
+    try { keepVid.pause(); } catch (e) {}
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && prompter.classList.contains("show")) keepAwake();
     if (document.visibilityState === "hidden" && running) pause();
@@ -528,6 +548,13 @@
     $("installBtn").style.display = "none";
   });
   window.addEventListener("appinstalled", () => { $("installBtn").style.display = "none"; });
+
+  // iPhone / iPad: no hay botón de instalar, se muestran instrucciones
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
+  let hintClosed = false; try { hintClosed = localStorage.getItem("tp-ios-hint") === "1"; } catch (e) {}
+  if (isIOS && !isStandalone && !hintClosed) $("iosHint").style.display = "block";
+  $("iosHintClose").addEventListener("click", () => { $("iosHint").style.display = "none"; try { localStorage.setItem("tp-ios-hint", "1"); } catch (e) {} });
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
