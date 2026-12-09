@@ -2,326 +2,535 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Teleprompter" />
   <meta name="theme-color" content="#0a0a0a" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <title>Teleprompter</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
       --bg: #0a0a0a;
-      --ctrl-bg: #141414;
+      --panel: #141414;
+      --field: #1e1e1e;
       --accent: #e8a000;
       --text: #ffffff;
-      --muted: #888;
+      --muted: #8a8a8a;
+      --red: #d71920;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
+    html, body { height: 100%; }
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+      font-family: system-ui, -apple-system, "Roboto", "Helvetica Neue", Arial, sans-serif;
       height: 100dvh;
-      display: flex;
-      flex-direction: column;
       overflow: hidden;
-      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
     }
 
-    /* ── Panel de edición ── */
-    #editor {
-      background: var(--ctrl-bg);
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
+    /* ───────────── Pantalla de edición ───────────── */
+    #setup {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
       gap: 12px;
-      flex-shrink: 0;
+      background: var(--panel);
+      overflow-y: auto;
     }
+    #setup header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #setup h1 { font-size: 18px; font-weight: 700; letter-spacing: .3px; }
+    #setup h1 span { color: var(--accent); }
 
-    #editor textarea {
+    #script {
+      flex: 1;
+      min-height: 160px;
       width: 100%;
-      min-height: 110px;
-      background: #1e1e1e;
-      color: #ddd;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 15px;
+      background: var(--field);
+      color: #e6e6e6;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 16px;   /* 16px evita el zoom automático */
       line-height: 1.5;
       resize: none;
       outline: none;
-      -webkit-appearance: none;
     }
+    #script:focus { border-color: var(--accent); }
 
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1; }
 
-    button {
+    button, .btn {
       background: #2a2a2a;
       color: var(--text);
       border: none;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 14px;
+      border-radius: 10px;
+      padding: 13px 14px;
+      font-size: 15px;
       font-weight: 600;
       cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-      transition: background .15s;
+      text-align: center;
+      touch-action: manipulation;
+      user-select: none;
     }
-    button:active { opacity: .7; }
+    button:active, .btn:active { opacity: .7; }
     button.accent { background: var(--accent); color: #000; }
-    button.active  { background: var(--accent); color: #000; }
+    button.on { background: var(--accent); color: #000; }
+    button.small { padding: 9px 12px; font-size: 13px; flex: 0 0 auto; }
+    #btnStart { font-size: 18px; padding: 16px; }
 
-    .slider-group {
-      display: flex;
+    .setting {
+      display: grid;
+      grid-template-columns: 92px 1fr 44px;
       align-items: center;
-      gap: 6px;
-      flex: 1;
-      min-width: 140px;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--muted);
     }
-    .slider-group label { font-size: 12px; color: var(--muted); white-space: nowrap; }
-    input[type=range] {
-      flex: 1;
-      accent-color: var(--accent);
-      height: 4px;
-    }
+    .setting output { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+    input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
 
-    /* ── Stage del teleprompter ── */
-    #stage {
-      flex: 1;
+    .toggles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .sign { text-align: center; font-size: 11px; color: #666; padding-top: 4px; }
+    .sign b { color: var(--red); font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 13px; letter-spacing: .3px; }
+
+    /* ───────────── Pantalla de lectura ───────────── */
+    #prompter {
+      position: absolute; inset: 0;
+      background: #000;
+      display: none;
       overflow: hidden;
-      position: relative;
-      cursor: pointer;
+      touch-action: none;
     }
+    #prompter.show { display: block; }
 
-    #guide { display: none; }
+    #flip { position: absolute; inset: 0; }
+    #prompter.mirrorH #flip { transform: scaleX(-1); }
+    #prompter.mirrorV #flip { transform: scaleY(-1); }
+    #prompter.mirrorH.mirrorV #flip { transform: scale(-1, -1); }
 
     #runner {
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      padding: 0 5%;
+      position: absolute; left: 0; right: 0; top: 0;
       will-change: transform;
     }
-
-    #runner p {
-      font-size: 48px;
+    #runner .txt {
       font-weight: 700;
-      line-height: 1.4;
-      color: var(--text);
+      line-height: 1.35;
       white-space: pre-wrap;
       word-break: break-word;
+      color: #fff;
     }
 
-    #runner p.placeholder { color: #333; font-weight: 400; font-size: 28px; }
-
-    /* Espejo */
-    #stage.mirror #runner { transform-origin: center top; transform: scaleX(-1); }
-
-    /* ── Landscape en móvil: layout horizontal ── */
-    @media (orientation: landscape) and (max-height: 500px) {
-      body { flex-direction: row; }
-
-      #editor {
-        width: 280px;
-        height: 100dvh;
-        overflow-y: auto;
-        flex-shrink: 0;
-      }
-
-      #editor textarea { min-height: 80px; }
-
-      #stage { flex: 1; height: 100dvh; }
-    }
-
-    /* Tap-hint */
-    #tap-hint {
-      position: absolute;
-      bottom: 20px; left: 50%;
-      transform: translateX(-50%);
-      background: rgba(255,255,255,.08);
-      color: var(--muted);
-      font-size: 12px;
-      padding: 6px 14px;
-      border-radius: 20px;
+    /* Línea guía de lectura */
+    #guide {
+      position: absolute; left: 0; right: 0;
       pointer-events: none;
-      z-index: 2;
-      transition: opacity .4s;
+      display: none;
     }
+    #guide::before {
+      content: ""; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+      background: rgba(232,160,0,.10);
+      border-top: 2px solid rgba(232,160,0,.55);
+      border-bottom: 2px solid rgba(232,160,0,.55);
+    }
+    #guide::after {
+      content: ""; position: absolute; left: 6px; top: 50%;
+      transform: translateY(-50%);
+      border-left: 16px solid var(--accent);
+      border-top: 11px solid transparent; border-bottom: 11px solid transparent;
+    }
+    #prompter.withGuide #guide { display: block; }
+
+    /* Desvanecido arriba y abajo */
+    #fadeTop, #fadeBot { position: absolute; left: 0; right: 0; height: 14%; pointer-events: none; }
+    #fadeTop { top: 0; background: linear-gradient(#000, transparent); }
+    #fadeBot { bottom: 0; background: linear-gradient(transparent, #000); }
+
+    /* Cuenta regresiva */
+    #count {
+      position: absolute; inset: 0;
+      display: none; align-items: center; justify-content: center;
+      font-size: 34vmin; font-weight: 800; color: var(--accent);
+      background: rgba(0,0,0,.55);
+      pointer-events: none;
+    }
+    #count.show { display: flex; }
+
+    /* Barra flotante */
+    #bar {
+      position: absolute; left: 50%; bottom: calc(14px + var(--safe-bottom));
+      transform: translateX(-50%);
+      display: flex; gap: 6px; align-items: center;
+      background: rgba(30,30,30,.92);
+      border-radius: 14px;
+      padding: 6px;
+      transition: opacity .35s;
+      z-index: 5;
+    }
+    #bar button { padding: 11px 13px; font-size: 16px; min-width: 46px; background: #333; }
+    #bar button.accent { background: var(--accent); color: #000; }
+    #bar .spd { min-width: 54px; text-align: center; font-size: 13px; color: #ccc; font-variant-numeric: tabular-nums; }
+    #bar.hide { opacity: 0; pointer-events: none; }
+
+    #progress {
+      position: absolute; top: 0; left: 0; height: 3px;
+      background: var(--accent); width: 0; z-index: 5;
+    }
+
+    #toast {
+      position: absolute; top: calc(18px + var(--safe-top)); left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30,30,30,.92); color: #fff;
+      font-size: 14px; padding: 8px 14px; border-radius: 20px;
+      opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 6;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    #installBtn { display: none; }
   </style>
 </head>
 <body>
 
-<!-- Panel superior -->
-<div id="editor">
+<!-- ═════════ Edición ═════════ -->
+<section id="setup">
+  <header>
+    <h1>Tele<span>prompter</span></h1>
+    <div class="row" style="flex:0 0 auto">
+      <button class="small accent" id="installBtn">⬇ Instalar</button>
+      <label class="btn small" for="file">📄 Abrir .txt</label>
+      <input type="file" id="file" accept=".txt,text/plain" hidden />
+      <button class="small" id="btnClear">Borrar</button>
+    </div>
+  </header>
+
   <textarea id="script" placeholder="Pega aquí el guion del vocero…" spellcheck="false"></textarea>
 
-  <div class="controls">
-    <button id="btnPlay" class="accent" onclick="togglePlay()">▶ INICIAR</button>
-    <button onclick="reset()">↺ REINICIAR</button>
-    <button id="btnMirror" onclick="toggleMirror()">⟺ ESPEJO</button>
-    <button onclick="toggleEditor()">▲ OCULTAR</button>
+  <button id="btnStart" class="accent">▶ INICIAR LECTURA</button>
+
+  <div class="setting"><span>Velocidad</span><input type="range" id="speed" min="1" max="20" value="6" /><output id="oSpeed">6</output></div>
+  <div class="setting"><span>Tamaño letra</span><input type="range" id="font" min="24" max="140" value="44" /><output id="oFont">44</output></div>
+  <div class="setting"><span>Márgenes</span><input type="range" id="margin" min="0" max="30" value="6" /><output id="oMargin">6%</output></div>
+
+  <div class="toggles">
+    <button id="tGuide">▶ Línea guía</button>
+    <button id="tCount">3·2·1 Cuenta</button>
+    <button id="tCenter">≡ Centrar texto</button>
+    <button id="tMirrorH">⟺ Espejo</button>
+    <button id="tMirrorV">⇅ Invertir</button>
   </div>
 
-  <div class="controls">
-    <div class="slider-group">
-      <label>Velocidad</label>
-      <input type="range" id="speed" min="1" max="10" value="3" />
-    </div>
-    <div class="slider-group">
-      <label>Fuente</label>
-      <input type="range" id="fontSize" min="24" max="96" value="48"
-             oninput="updateFont(this.value)" />
-    </div>
-  </div>
-</div>
+  <p class="hint">
+    En lectura: toca la pantalla para pausar o seguir. Arrastra con el dedo para avanzar o retroceder.
+    Con un control Bluetooth o teclado: espacio / Enter para pausar, flechas ↑ ↓ para la velocidad.
+    La pantalla no se apaga mientras lees y tu guion queda guardado en el celular.
+  </p>
 
-<!-- Stage -->
-<div id="stage" onclick="togglePlay()">
-  <div id="guide"></div>
-  <div id="runner">
-    <p class="placeholder">Pega tu guion arriba y toca ▶ INICIAR</p>
+  <p class="sign">Developed by <b>byrtual</b></p>
+</section>
+
+<!-- ═════════ Lectura ═════════ -->
+<section id="prompter">
+  <div id="progress"></div>
+  <div id="flip">
+    <div id="runner"><div class="txt" id="txt"></div></div>
+    <div id="guide"></div>
+    <div id="fadeTop"></div>
+    <div id="fadeBot"></div>
   </div>
-  <div id="tap-hint">Toca para pausar / continuar</div>
-</div>
+  <div id="count"></div>
+  <div id="toast"></div>
+  <div id="bar">
+    <button id="bBack" title="Volver a editar">✕</button>
+    <button id="bTop" title="Volver al inicio">⤒</button>
+    <button id="bSlow">−</button>
+    <span class="spd" id="bSpd">6</span>
+    <button id="bFast">+</button>
+    <button id="bPlay" class="accent">❚❚</button>
+  </div>
+</section>
 
 <script>
-  // ── Estado ────────────────────────────────────────────────────────────────
-  let running   = false;
-  let y         = 0;          // posición actual (px desde arriba del runner)
-  let rafId     = null;
-  let lastTs    = null;
-  let loaded    = false;
-  let editorOpen = true;
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORE = "tp-android-v1";
 
-  const stage    = document.getElementById("stage");
-  const runner   = document.getElementById("runner");
-  const btnPlay  = document.getElementById("btnPlay");
-  const hint     = document.getElementById("tap-hint");
+  // ── Estado ─────────────────────────────────────────
+  const st = {
+    speed: 6, font: 44, margin: 6,
+    guide: true, count: true, center: false, mirrorH: false, mirrorV: false,
+    text: ""
+  };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) {} };
 
-  // ── Scroll loop (requestAnimationFrame) ───────────────────────────────────
+  let running = false, y = 0, lastTs = null, raf = null, countTimer = null;
+  let wakeLock = null, barTimer = null;
+
+  const prompter = $("prompter"), runner = $("runner"), txt = $("txt"), bar = $("bar");
+
+  // ── Ajustes en pantalla de edición ─────────────────
+  const script = $("script");
+  script.value = st.text;
+  script.addEventListener("input", () => { st.text = script.value; save(); });
+
+  function bindRange(id, out, key, fmt = v => v) {
+    const el = $(id);
+    el.value = st[key]; $(out).textContent = fmt(st[key]);
+    el.addEventListener("input", () => { st[key] = +el.value; $(out).textContent = fmt(st[key]); save(); applyLayout(); syncSpeed(); });
+  }
+  bindRange("speed", "oSpeed", "speed");
+  bindRange("font", "oFont", "font");
+  bindRange("margin", "oMargin", "margin", v => v + "%");
+
+  function bindToggle(id, key) {
+    const el = $(id);
+    el.classList.toggle("on", !!st[key]);
+    el.addEventListener("click", () => { st[key] = !st[key]; el.classList.toggle("on", st[key]); save(); applyLayout(); });
+  }
+  bindToggle("tGuide", "guide");
+  bindToggle("tCount", "count");
+  bindToggle("tCenter", "center");
+  bindToggle("tMirrorH", "mirrorH");
+  bindToggle("tMirrorV", "mirrorV");
+
+  $("btnClear").addEventListener("click", () => {
+    if (!script.value || confirm("¿Borrar el guion?")) { script.value = ""; st.text = ""; save(); script.focus(); }
+  });
+
+  $("file").addEventListener("change", e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { script.value = r.result; st.text = r.result; save(); };
+    r.readAsText(f, "UTF-8");
+    e.target.value = "";
+  });
+
+  // ── Layout de lectura ──────────────────────────────
+  function guideY() { return prompter.clientHeight * 0.33; }
+
+  function applyLayout() {
+    txt.style.fontSize = st.font + "px";
+    txt.style.textAlign = st.center ? "center" : "left";
+    runner.style.padding = `0 ${st.margin}%`;
+    if (st.guide) runner.style.paddingLeft = `max(${st.margin}%, 34px)`;
+    prompter.classList.toggle("mirrorH", st.mirrorH);
+    prompter.classList.toggle("mirrorV", st.mirrorV);
+    prompter.classList.toggle("withGuide", st.guide);
+    const g = $("guide"), h = st.font * 1.35 + 8;
+    g.style.top = (guideY() - h / 2) + "px";
+    g.style.height = h + "px";
+  }
+
+  function render() {
+    runner.style.transform = `translate3d(0, ${y}px, 0)`;
+    const total = runner.offsetHeight + guideY();
+    const done = Math.min(1, Math.max(0, (guideY() - y) / total));
+    $("progress").style.width = (done * 100) + "%";
+  }
+
+  function minY() { return -runner.offsetHeight + guideY() - st.font; }
+
+  // ── Bucle de scroll ────────────────────────────────
   function loop(ts) {
     if (!running) return;
     if (lastTs === null) lastTs = ts;
-    const dt = ts - lastTs;
+    const dt = Math.min(ts - lastTs, 100);
     lastTs = ts;
-
-    const speed = parseFloat(document.getElementById("speed").value);
-    y -= speed * dt * 0.05;   // ~px/frame independiente de fps
-
-    runner.style.top = y + "px";
-
-    // Fin de texto
-    const bottom = y + runner.offsetHeight;
-    if (bottom < 0) { pause(); return; }
-
-    rafId = requestAnimationFrame(loop);
-  }
-
-  // ── Controles ─────────────────────────────────────────────────────────────
-  function togglePlay() {
-    if (running) { pause(); return; }
-
-    if (!loaded) {
-      const text = document.getElementById("script").value.trim();
-      if (!text) return;
-      loadScript(text);
-    }
-    play();
+    y -= st.speed * dt * 0.012 * (st.font / 56);   // velocidad proporcional al tamaño de letra
+    if (y <= minY()) { y = minY(); render(); pause(); toast("Fin del guion"); return; }
+    render();
+    raf = requestAnimationFrame(loop);
   }
 
   function play() {
-    running = true;
-    lastTs  = null;
-    btnPlay.textContent = "⏸ PAUSAR";
-    btnPlay.classList.remove("accent");
-    btnPlay.style.background = "#555";
-    hint.style.opacity = "1";
-    rafId = requestAnimationFrame(loop);
+    if (running) return;
+    running = true; lastTs = null;
+    $("bPlay").textContent = "❚❚";
+    autoHideBar();
+    raf = requestAnimationFrame(loop);
   }
-
   function pause() {
     running = false;
-    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    btnPlay.textContent = loaded ? "▶ CONTINUAR" : "▶ INICIAR";
-    btnPlay.style.background = "";
-    btnPlay.classList.add("accent");
-    hint.style.opacity = "0";
+    if (raf) cancelAnimationFrame(raf), raf = null;
+    clearCountdown();
+    $("bPlay").textContent = "▶";
+    showBar(false);
+  }
+  function toggle() {
+    if (countTimer) { clearCountdown(); return; }
+    running ? pause() : play();
   }
 
-  function reset() {
+  function countdown(done) {
+    const c = $("count"); let n = 3;
+    c.textContent = n; c.classList.add("show");
+    countTimer = setInterval(() => {
+      n--;
+      if (n <= 0) { clearCountdown(); done(); }
+      else c.textContent = n;
+    }, 800);
+  }
+  function clearCountdown() {
+    if (countTimer) clearInterval(countTimer), countTimer = null;
+    $("count").classList.remove("show");
+  }
+
+  // ── Entrar / salir de lectura ──────────────────────
+  async function start() {
+    const text = script.value.replace(/\s+$/, "");
+    if (!text.trim()) { script.focus(); toastSetup(); return; }
+    txt.textContent = text;
+    $("setup").style.display = "none";
+    prompter.classList.add("show");
+    await goFullscreen();
+    await keepAwake();
+    applyLayout();
+    y = guideY() - st.font * 0.675;     // primera línea centrada en la guía
+    render();
+    syncSpeed();
+    if (st.count) countdown(play); else play();
+  }
+
+  async function exitReading() {
     pause();
-    loaded = false;
-    y = stage.offsetHeight;          // fuera de pantalla por abajo
-    runner.style.top = y + "px";
-    runner.innerHTML = '<p class="placeholder">Pega tu guion arriba y toca ▶ INICIAR</p>';
-    btnPlay.textContent = "▶ INICIAR";
-    updateFont(document.getElementById("fontSize").value);
+    prompter.classList.remove("show");
+    $("setup").style.display = "";
+    releaseAwake();
+    if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (e) {} }
   }
 
-  function loadScript(text) {
-    runner.innerHTML = `<p>${escapeHtml(text)}</p>`;
-    updateFont(document.getElementById("fontSize").value);
-    y = stage.offsetHeight;          // arranca justo debajo del stage
-    runner.style.top = y + "px";
-    loaded = true;
+  function leave() { if (history.state && history.state.v === "read") history.back(); else exitReading(); }
+
+  function toTop() {
+    y = guideY() - st.font * 0.675; render();
+    toast("Inicio");
   }
 
-  function toggleMirror() {
-    const btn = document.getElementById("btnMirror");
-    stage.classList.toggle("mirror");
-    btn.classList.toggle("active");
+  // ── Pantalla completa y pantalla encendida ─────────
+  async function goFullscreen() {
+    const el = document.documentElement;
+    try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }); } catch (e) {}
+  }
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  function releaseAwake() { try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && prompter.classList.contains("show")) keepAwake();
+    if (document.visibilityState === "hidden" && running) pause();
+  });
+
+  // ── Velocidad ──────────────────────────────────────
+  function syncSpeed() { $("bSpd").textContent = st.speed; $("speed").value = st.speed; $("oSpeed").textContent = st.speed; }
+  function changeSpeed(d) {
+    st.speed = Math.max(1, Math.min(20, st.speed + d));
+    save(); syncSpeed(); toast("Velocidad " + st.speed); autoHideBar();
   }
 
-  function toggleEditor() {
-    const editor = document.getElementById("editor");
-    const btn = event.target;
-    editorOpen = !editorOpen;
-    editor.style.display = editorOpen ? "" : "none";
-    btn.textContent = editorOpen ? "▲ OCULTAR" : "▼ MOSTRAR";
+  // ── Barra flotante ─────────────────────────────────
+  function showBar(autohide = true) {
+    bar.classList.remove("hide");
+    clearTimeout(barTimer);
+    if (autohide && running) barTimer = setTimeout(() => bar.classList.add("hide"), 2500);
   }
+  const autoHideBar = () => showBar(true);
 
-  function updateFont(size) {
-    const p = runner.querySelector("p");
-    if (p) p.style.fontSize = size + "px";
-  }
+  $("bPlay").addEventListener("click", e => { e.stopPropagation(); toggle(); });
+  $("bSlow").addEventListener("click", e => { e.stopPropagation(); changeSpeed(-1); });
+  $("bFast").addEventListener("click", e => { e.stopPropagation(); changeSpeed(+1); });
+  $("bTop").addEventListener("click", e => { e.stopPropagation(); toTop(); });
+  $("bBack").addEventListener("click", e => { e.stopPropagation(); leave(); });
+  bar.addEventListener("pointerdown", e => e.stopPropagation());
 
-  // ── Teclado (desktop) ─────────────────────────────────────────────────────
-  document.addEventListener("keydown", e => {
-    if (e.code === "Space" && e.target.tagName !== "TEXTAREA") {
-      e.preventDefault();
-      togglePlay();
+  // ── Gestos: tocar = pausa, arrastrar = mover texto ─
+  let drag = null;
+  prompter.addEventListener("pointerdown", e => {
+    drag = { startY: e.clientY, startPos: y, moved: false, wasRunning: running };
+    prompter.setPointerCapture(e.pointerId);
+  });
+  prompter.addEventListener("pointermove", e => {
+    if (!drag) return;
+    let dy = e.clientY - drag.startY;
+    if (st.mirrorV) dy = -dy;
+    if (!drag.moved && Math.abs(dy) > 8) {
+      drag.moved = true;
+      if (running) { running = false; if (raf) cancelAnimationFrame(raf), raf = null; }
+      showBar(false);
     }
-    if (e.code === "ArrowUp")   document.getElementById("speed").stepUp();
-    if (e.code === "ArrowDown") document.getElementById("speed").stepDown();
+    if (drag.moved) {
+      y = Math.min(guideY(), Math.max(minY(), drag.startPos + dy));
+      render();
+    }
+  });
+  prompter.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.moved) { if (d.wasRunning) play(); else showBar(false); }
+    else { toggle(); if (!running) showBar(false); }
+  });
+  prompter.addEventListener("pointercancel", () => { drag = null; });
+
+  // ── Teclado / control Bluetooth ────────────────────
+  document.addEventListener("keydown", e => {
+    if (!prompter.classList.contains("show")) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") start();
+      return;
+    }
+    switch (e.key) {
+      case " ": case "Enter": case "PageDown": case "MediaPlayPause": case "k":
+        e.preventDefault(); toggle(); break;
+      case "ArrowUp": case "ArrowRight": case "+": e.preventDefault(); changeSpeed(+1); break;
+      case "ArrowDown": case "ArrowLeft": case "-": e.preventDefault(); changeSpeed(-1); break;
+      case "PageUp": case "Home": e.preventDefault(); toTop(); break;
+      case "Escape": case "Backspace": e.preventDefault(); leave(); break;
+    }
   });
 
-  // ── Utilidades ────────────────────────────────────────────────────────────
-  function escapeHtml(str) {
-    return str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+  // Botón "atrás" de Android: vuelve a edición en vez de cerrar la app
+  history.replaceState({ v: "setup" }, "");
+  $("btnStart").addEventListener("click", () => { history.pushState({ v: "read" }, ""); start(); });
+  window.addEventListener("popstate", () => { if (prompter.classList.contains("show")) exitReading(); });
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && running) showBar(false); });
+
+  window.addEventListener("resize", () => { if (prompter.classList.contains("show")) { applyLayout(); render(); } });
+
+  // ── Avisos ─────────────────────────────────────────
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1200);
+  }
+  function toastSetup() {
+    script.placeholder = "Primero pega o escribe tu guion aquí…";
   }
 
-  // ── PWA Service Worker ────────────────────────────────────────────────────
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  }
-
-  // Ocultar hint tras 3s de inactividad
-  let hintTimer;
-  stage.addEventListener("pointerdown", () => {
-    clearTimeout(hintTimer);
-    hint.style.opacity = "1";
-    hintTimer = setTimeout(() => { hint.style.opacity = "0"; }, 3000);
+  // ── Instalación (PWA) ──────────────────────────────
+  let deferred = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("installBtn").style.display = "inline-block"; });
+  $("installBtn").addEventListener("click", async () => {
+    if (!deferred) return;
+    deferred.prompt(); await deferred.userChoice; deferred = null;
+    $("installBtn").style.display = "none";
   });
+  window.addEventListener("appinstalled", () => { $("installBtn").style.display = "none"; });
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
 </script>
 </body>
 </html>
