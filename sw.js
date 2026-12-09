@@ -1,5 +1,5 @@
 // Teleprompter – service worker (funciona sin internet)
-const CACHE = "teleprompter-v4";
+const CACHE = "teleprompter-v5";
 const ASSETS = [
   "./",
   "./index.html",
