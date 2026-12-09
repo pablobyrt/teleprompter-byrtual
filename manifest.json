@@ -1,7 +1,7 @@
 {
-  "name": "Teleprompter – Anglo American",
+  "name": "Teleprompter",
   "short_name": "Teleprompter",
-  "description": "Teleprompter para voceros de Fundación Anglo American",
+  "description": "Teleprompter para leer guiones en el celular",
   "id": "./",
   "start_url": "./",
   "scope": "./",
